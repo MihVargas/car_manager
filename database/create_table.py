@@ -1,0 +1,65 @@
+from database.connection import get_connection
+
+
+def _create_vehicles_table(connection):
+    connection.execute(
+        """
+        CREATE TABLE IF NOT EXISTS vehicles (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            brand TEXT NOT NULL,
+            model TEXT NOT NULL,
+            year INTEGER NOT NULL,
+            engine TEXT,
+            fuel_type TEXT NOT NULL,
+            initial_odometer INTEGER NOT NULL
+        )
+        """
+    )
+
+def _create_fuel_refills_table(connection):
+    connection.execute(
+        """
+        CREATE TABLE IF NOT EXISTS fuel_refills (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            vehicle_id INTEGER NOT NULL,
+            date TEXT NOT NULL,
+            fuel_type TEXT NOT NULL,
+            liters REAL NOT NULL CHECK (liters > 0),
+            price_per_liter REAL NOT NULL CHECK (price_per_liter > 0),
+            total_amount REAL NOT NULL CHECK (total_amount > 0),
+            odometer INTEGER NOT NULL CHECK (odometer >= 0),
+            full_tank INTEGER NOT NULL CHECK (full_tank IN (0, 1)),
+            FOREIGN KEY (vehicle_id) REFERENCES vehicles(id)
+        )
+        """
+    )
+
+def create_tables():
+    connection = get_connection()
+    try:
+        _create_vehicles_table(connection)
+        _create_fuel_refills_table(connection)
+        connection.commit()
+    except sqlite3.Error:
+        connection.rollback()
+        raise
+    finally:
+        connection.close()
+
+
+def reset_tables():
+    connection = get_connection()
+    try:
+        connection.execute("DROP TABLE IF EXISTS fuel_refills")
+        connection.execute("DROP TABLE IF EXISTS vehicles")
+        _create_vehicles_table(connection)
+        connection.commit()
+    except Exception:
+        connection.rollback()
+        raise
+    finally:
+        connection.close()
+
+
+if __name__ == "__main__":
+    create_tables()

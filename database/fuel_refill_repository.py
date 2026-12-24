@@ -1,0 +1,303 @@
+
+from database.connection import get_connection
+import sqlite3
+
+
+def create_refill(
+    vehicle_id,
+    date,
+    fuel_type,
+    liters,
+    price_per_liter,
+    total_amount,
+    odometer,
+    full_tank
+):
+    connection = get_connection()
+
+    try:
+        connection.execute(
+            """
+            INSERT INTO fuel_refills (
+                vehicle_id,
+                date,
+                fuel_type,
+                liters,
+                price_per_liter,
+                total_amount,
+                odometer,
+                full_tank
+            )
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+            """,
+            (
+                vehicle_id,
+                date,
+                fuel_type,
+                liters,
+                price_per_liter,
+                total_amount,
+                odometer,
+                full_tank
+            ),
+        )
+        connection.commit()
+
+    except sqlite3.Error:
+        connection.rollback()
+        raise
+
+    finally:
+        connection.close()
+
+
+def list_refills(vehicle_id):
+    connection = get_connection()
+
+    try:
+        cursor = connection.execute(
+            """
+            SELECT *
+            FROM fuel_refills
+            WHERE vehicle_id = ?
+            ORDER BY date DESC
+            """,
+            (vehicle_id,)
+        )
+
+        return cursor.fetchall()
+
+    finally:
+        connection.close()
+
+
+def _get_refill(connection, refill_id):
+    cursor = connection.execute(
+        """
+        SELECT *
+        FROM fuel_refills
+        WHERE id = ?
+        """,
+        (refill_id,)
+    )
+
+    return cursor.fetchone()
+
+
+def get_refill(refill_id):
+    connection = get_connection()
+
+    try:
+        return _get_refill(connection, refill_id)
+
+    finally:
+        connection.close()
+
+
+def update_refill(
+    refill_id,
+    vehicle_id=None,
+    date=None,
+    fuel_type=None,
+    liters=None,
+    price_per_liter=None,
+    total_amount=None,
+    odometer=None,
+    full_tank=None,
+):
+    connection = get_connection()
+
+    try:
+        if _get_refill(connection, refill_id) is None:
+            raise ValueError(
+                f"Abastecimento com ID {refill_id} não encontrado"
+            )
+
+        fields = {
+            "vehicle_id": vehicle_id,
+            "date": date,
+            "fuel_type": fuel_type,
+            "liters": liters,
+            "price_per_liter": price_per_liter,
+            "total_amount": total_amount,
+            "odometer": odometer,
+            "full_tank": full_tank,
+        }
+
+        updates = [
+            f"{field} = ?"
+            for field, value in fields.items()
+            if value is not None
+        ]
+
+        values = [
+            value
+            for value in fields.values()
+            if value is not None
+        ]
+
+        if not updates:
+            raise ValueError(
+                "Informe pelo menos um campo para atualizar"
+            )
+
+        values.append(refill_id)
+
+        connection.execute(
+            f"""
+            UPDATE fuel_refills
+            SET {', '.join(updates)}
+            WHERE id = ?
+            """,
+            values
+        )
+
+        connection.commit()
+
+        return _get_refill(connection, refill_id)
+
+    except sqlite3.Error:
+        connection.rollback()
+        raise
+
+    finally:
+        connection.close()
+
+
+def delete_refill(refill_id):
+    connection = get_connection()
+
+    try:
+        if refill_id is None:
+            raise ValueError(
+                "O ID do abastecimento é obrigatório"
+            )
+
+        if _get_refill(connection, refill_id) is None:
+            raise ValueError(
+                f"Abastecimento com ID {refill_id} não encontrado"
+            )
+
+        result = connection.execute(
+            """
+            DELETE FROM fuel_refills
+            WHERE id = ?
+            """,
+            (refill_id,)
+        )
+
+        connection.commit()
+
+        return result.rowcount
+
+    except sqlite3.Error:
+        connection.rollback()
+        raise
+
+    finally:
+        connection.close()
+
+
+def calculate_consumption(vehicle_id):
+    connection = get_connection()
+
+    try:
+        cursor = connection.execute(
+            """
+            WITH range_abastecimento AS (
+                SELECT
+                    vehicle_id,
+                    fuel_type AS fuel_type_inicio,
+                    id AS id_inicio,
+                    LEAD(id) OVER (
+                        PARTITION BY vehicle_id
+                        ORDER BY odometer, id
+                    ) AS id_fim,
+                    odometer AS odometer_inicio,
+                    LEAD(odometer) OVER (
+                        PARTITION BY vehicle_id
+                        ORDER BY odometer, id
+                    ) AS odometer_fim
+
+                FROM fuel_refills
+
+                WHERE full_tank = 1
+                  AND vehicle_id = ?
+            )
+
+            SELECT
+                r.vehicle_id,
+                r.fuel_type_inicio,
+                r.id_inicio,
+                r.id_fim,
+
+                SUM(fr.liters) AS total_liters,
+
+                r.odometer_fim - r.odometer_inicio
+                    AS distancia_percorrida,
+
+                1.0 * (r.odometer_fim - r.odometer_inicio)
+                    / NULLIF(SUM(fr.liters), 0)
+                    AS consumo_medio
+
+            FROM range_abastecimento r
+
+            JOIN fuel_refills fr
+                ON fr.vehicle_id = r.vehicle_id
+
+            WHERE r.id_fim IS NOT NULL
+
+              AND (
+                    fr.odometer > r.odometer_inicio
+                    OR (
+                        fr.odometer = r.odometer_inicio
+                        AND fr.id > r.id_inicio
+                    )
+              )
+
+              AND (
+                    fr.odometer < r.odometer_fim
+                    OR (
+                        fr.odometer = r.odometer_fim
+                        AND fr.id <= r.id_fim
+                    )
+              )
+
+            GROUP BY
+                r.vehicle_id,
+                r.fuel_type_inicio,
+                r.id_inicio,
+                r.id_fim,
+                r.odometer_inicio,
+                r.odometer_fim
+
+            ORDER BY
+                r.vehicle_id,
+                r.id_inicio
+            """,
+            (vehicle_id,)
+        )
+
+        return cursor.fetchall()
+
+    finally:
+        connection.close()
+
+
+def calculate_historical_consumption(intervals) -> float | None:
+    if not intervals:
+        return None
+
+    total_liters = sum(interval[4] for interval in intervals)
+    if total_liters == 0:
+        return None
+
+    total_distance = sum(interval[5] for interval in intervals)
+    return total_distance / total_liters
+
+
+if __name__ == "__main__":
+    consumos = calculate_consumption(2)
+
+    for consumo in consumos:
+        print(consumo)
