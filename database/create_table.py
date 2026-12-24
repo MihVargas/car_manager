@@ -90,6 +90,23 @@ def _create_maintenance_tables(connection):
     _seed_maintenance_types(connection)
 
 
+def _create_expenses_table(connection):
+    connection.execute(
+        """
+        CREATE TABLE IF NOT EXISTS expenses (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            vehicle_id INTEGER NOT NULL,
+            category TEXT NOT NULL,
+            description TEXT NOT NULL,
+            date TEXT NOT NULL,
+            amount REAL NOT NULL CHECK (amount > 0),
+            notes TEXT,
+            FOREIGN KEY (vehicle_id) REFERENCES vehicles(id) ON DELETE CASCADE
+        )
+        """
+    )
+
+
 def _seed_maintenance_types(connection):
     types = [
         ("Troca de óleo", "Motor", "Troca de óleo do motor"),
@@ -175,6 +192,7 @@ def create_tables():
         _create_fuel_refills_table(connection)
         _ensure_fuel_refills_cascade(connection)
         _create_maintenance_tables(connection)
+        _create_expenses_table(connection)
         connection.commit()
     except sqlite3.Error:
         connection.rollback()
@@ -189,11 +207,13 @@ def reset_tables():
         connection.execute("DROP TABLE IF EXISTS maintenance_records")
         connection.execute("DROP TABLE IF EXISTS maintenance_schedules")
         connection.execute("DROP TABLE IF EXISTS maintenance_types")
+        connection.execute("DROP TABLE IF EXISTS expenses")
         connection.execute("DROP TABLE IF EXISTS fuel_refills")
         connection.execute("DROP TABLE IF EXISTS vehicles")
         _create_vehicles_table(connection)
         _create_fuel_refills_table(connection)
         _create_maintenance_tables(connection)
+        _create_expenses_table(connection)
         connection.commit()
     except Exception:
         connection.rollback()

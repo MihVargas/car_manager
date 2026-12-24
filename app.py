@@ -3,6 +3,7 @@ from datetime import date
 import streamlit as st
 
 from pages.maintenance import show_maintenance_page
+from pages.finance import show_finance_page
 from database.create_table import create_tables, reset_tables
 from database.vehicle_repository import (
     consulta_vehicle,
@@ -655,13 +656,14 @@ with st.sidebar:
     st.divider()
     page = st.radio(
         "MENU",
-        ["Veículos", "Cadastro", "Consumo", "Manutenção"],
+        ["Veículos", "Cadastro", "Consumo", "Manutenção", "Financeiro"],
         key="page_selector",
         format_func=lambda item: {
             "Veículos": "🚘  Veículos",
             "Cadastro": "＋  Cadastrar veículo",
             "Consumo": "⛽  Consumo",
             "Manutenção": "🔧  Manutenção",
+            "Financeiro": "💰  Financeiro",
         }[item],
         label_visibility="visible",
     )
@@ -706,3 +708,5 @@ elif page == "Manutenção":
     show_maintenance_page(
         list_vehicles(), st.session_state.get("selected_vehicle_for_maintenance")
     )
+elif page == "Financeiro":
+    show_finance_page(list_vehicles())
