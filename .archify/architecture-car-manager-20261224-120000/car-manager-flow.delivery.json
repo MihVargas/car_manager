@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "receiptId": "87a05515-af15-4262-a2eb-e879970f488e",
+  "status": "current",
+  "command": "deliver",
+  "type": "architecture",
+  "input": "/Users/michelevargas/projetos-dev/car_manager/.archify/architecture-car-manager-20261224-120000/candidate.json",
+  "output": "/Users/michelevargas/projetos-dev/car_manager/.archify/architecture-car-manager-20261224-120000/car-manager-flow.html",
+  "specification": {
+    "sha256": "be85a5b5ba51c5414527dcbbfee068822aa6fa0e98cef05375e5f55bcc86555d",
+    "bytes": 4593
+  },
+  "artifact": {
+    "sha256": "79cccfe7e4bb3462b8b165f459201e47a31f73b9a6c71f41a1cafccf4e92cbdb",
+    "bytes": 949737
+  }
+}

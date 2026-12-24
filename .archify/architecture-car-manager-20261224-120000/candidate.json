@@ -1,0 +1,122 @@
+{
+  "schema_version": 1,
+  "diagram_type": "architecture",
+  "meta": {
+    "title": "Car Manager — fluxo do projeto",
+    "subtitle": "Aplicação Streamlit com repositórios Python sobre SQLite",
+    "locale": "pt-BR",
+    "output": "car-manager-flow.html",
+    "quality_profile": "showcase",
+    "repository": {
+      "url": "https://github.com/MihVargas/car_manager.git",
+      "provider": "github",
+      "link_mode": "web",
+      "revision": "c554b466b50f6880b427fecee24efdd74fc1337d"
+    },
+    "legend": {
+      "entries": {
+        "external": { "label": "Pessoa usuária" },
+        "frontend": { "label": "Interface Streamlit" },
+        "backend": { "label": "Código de aplicação" },
+        "database": { "label": "Persistência SQLite" }
+      }
+    }
+  },
+  "layout": { "mode": "auto" },
+  "components": [
+    {
+      "id": "user",
+      "type": "external",
+      "label": "Pessoa usuária",
+      "sublabel": "Navegador",
+      "icon": "person"
+    },
+    {
+      "id": "streamlit",
+      "type": "frontend",
+      "label": "app.py",
+      "sublabel": "UI, menu e estado da sessão",
+      "tag": "Streamlit",
+      "sources": [
+        { "path": "app.py", "line": 18, "end_line": 30, "label": "Inicialização" },
+        { "path": "app.py", "line": 112, "end_line": 161, "label": "Lista e ações" },
+        { "path": "app.py", "line": 216, "end_line": 310, "label": "Consumo e roteamento" }
+      ]
+    },
+    {
+      "id": "vehicle_repo",
+      "type": "backend",
+      "label": "vehicle_repository.py",
+      "sublabel": "CRUD de veículos",
+      "tag": "Repository",
+      "sources": [
+        { "path": "database/vehicle_repository.py", "line": 6, "end_line": 51, "label": "Leitura e criação" },
+        { "path": "database/vehicle_repository.py", "line": 54, "end_line": 114, "label": "Atualização e exclusão" }
+      ]
+    },
+    {
+      "id": "fuel_repo",
+      "type": "backend",
+      "label": "fuel_refill_repository.py",
+      "sublabel": "Abastecimentos e consumo",
+      "tag": "Repository",
+      "sources": [
+        { "path": "database/fuel_refill_repository.py", "line": 6, "end_line": 198, "label": "CRUD de abastecimentos" },
+        { "path": "database/fuel_refill_repository.py", "line": 201, "end_line": 296, "label": "Consumo por intervalo e histórico" }
+      ]
+    },
+    {
+      "id": "schema",
+      "type": "backend",
+      "label": "create_table.py",
+      "sublabel": "Criação e reset do schema",
+      "tag": "Schema",
+      "sources": [
+        { "path": "database/create_table.py", "line": 4, "end_line": 62, "label": "Tabelas e reset" }
+      ]
+    },
+    {
+      "id": "sqlite",
+      "type": "database",
+      "label": "car_manager.db",
+      "sublabel": "SQLite: vehicles + fuel_refills",
+      "tag": "data/car_manager.db",
+      "sources": [
+        { "path": "database/connection.py", "line": 1, "end_line": 10, "label": "Conexão SQLite" },
+        { "path": "database/create_table.py", "line": 7, "end_line": 33, "label": "Schema persistido" }
+      ]
+    }
+  ],
+  "connections": [
+    { "id": "user-ui", "from": "user", "to": "streamlit", "label": "navega e aciona" },
+    { "id": "ui-vehicles", "from": "streamlit", "to": "vehicle_repo", "label": "CRUD de veículos" },
+    { "id": "ui-fuel", "from": "streamlit", "to": "fuel_repo", "label": "calculate_consumption(vehicle_id)", "variant": "emphasis" },
+    { "id": "ui-schema", "from": "streamlit", "to": "schema", "label": "create_tables / reset_tables" },
+    { "id": "vehicles-db", "from": "vehicle_repo", "to": "sqlite", "label": "SELECT / INSERT / UPDATE / DELETE" },
+    { "id": "fuel-db", "from": "fuel_repo", "to": "sqlite", "label": "abastecimentos e consultas" },
+    { "id": "schema-db", "from": "schema", "to": "sqlite", "label": "CREATE / DROP TABLE", "variant": "dashed" }
+  ],
+  "boundaries": [
+    { "kind": "region", "label": "Aplicação Python", "wraps": ["streamlit", "vehicle_repo", "fuel_repo", "schema"] }
+  ],
+  "cards": [
+    {
+      "dot": "cyan",
+      "title": "Fluxo de consumo",
+      "items": [
+        "A pessoa abre Consumo pelo botão da linha do veículo.",
+        "app.py passa o vehicle_id ao repositório de abastecimentos.",
+        "A tabela mostra cada intervalo; o cartão calcula distância total / litros totais."
+      ]
+    },
+    {
+      "dot": "emerald",
+      "title": "Responsabilidades",
+      "items": [
+        "Streamlit concentra apresentação e navegação.",
+        "Repositórios concentram acesso a dados e regras de consumo.",
+        "SQLite é o armazenamento local persistente."
+      ]
+    }
+  ]
+}
