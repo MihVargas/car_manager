@@ -244,9 +244,9 @@ def show_consumption_page(vehicle_id):
                 "ID inicial": interval[2],
                 "ID final": interval[3],
                 "Litros": interval[4],
-                "Distância (km)": interval[5],
+                "Distância (km)": interval[6],
                 "Consumo (km/L)": (
-                    f"{interval[6]:.2f}" if interval[6] is not None else "—"
+                    f"{interval[7]:.2f}" if interval[7] is not None else "—"
                 ),
             }
             for interval in intervals

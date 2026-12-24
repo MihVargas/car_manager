@@ -207,7 +207,7 @@ def calculate_consumption(vehicle_id):
             WITH range_abastecimento AS (
                 SELECT
                     vehicle_id,
-                    fuel_type AS fuel_type_inicio,
+                    fuel_type,
                     id AS id_inicio,
                     LEAD(id) OVER (
                         PARTITION BY vehicle_id
@@ -218,62 +218,66 @@ def calculate_consumption(vehicle_id):
                         PARTITION BY vehicle_id
                         ORDER BY odometer, id
                     ) AS odometer_fim
-
                 FROM fuel_refills
-
                 WHERE full_tank = 1
-                  AND vehicle_id = ?
-            )
+                AND vehicle_id = ?
+            ),
 
+            periodos_validos AS (
+                SELECT r.*
+                FROM range_abastecimento r
+                WHERE r.id_fim IS NOT NULL
+                -- Verifica se não houve troca de combustível
+                AND NOT EXISTS (
+                    SELECT 1
+                    FROM fuel_refills fr
+                    WHERE fr.vehicle_id = r.vehicle_id
+                        AND fr.fuel_type != r.fuel_type
+                        AND (
+                            fr.odometer > r.odometer_inicio
+                            OR (fr.odometer = r.odometer_inicio
+                                AND fr.id > r.id_inicio)
+                        )
+                        AND (
+                            fr.odometer < r.odometer_fim
+                            OR (fr.odometer = r.odometer_fim
+                                AND fr.id <= r.id_fim)
+                        )
+                )
+            )
             SELECT
                 r.vehicle_id,
-                r.fuel_type_inicio,
+                r.fuel_type,
                 r.id_inicio,
                 r.id_fim,
-
                 SUM(fr.liters) AS total_liters,
-
-                r.odometer_fim - r.odometer_inicio
-                    AS distancia_percorrida,
-
+                SUM(fr.total_amount) AS total_cost,
+                r.odometer_fim - r.odometer_inicio AS distancia_percorrida,
                 1.0 * (r.odometer_fim - r.odometer_inicio)
-                    / NULLIF(SUM(fr.liters), 0)
-                    AS consumo_medio
-
-            FROM range_abastecimento r
-
+                    / NULLIF(SUM(fr.liters), 0) AS consumo_medio,
+                1.0 * SUM(fr.total_amount)
+                    / NULLIF(r.odometer_fim - r.odometer_inicio, 0) AS custo_por_km
+            FROM periodos_validos r
             JOIN fuel_refills fr
                 ON fr.vehicle_id = r.vehicle_id
-
-            WHERE r.id_fim IS NOT NULL
-
-              AND (
+            WHERE (
                     fr.odometer > r.odometer_inicio
-                    OR (
-                        fr.odometer = r.odometer_inicio
-                        AND fr.id > r.id_inicio
-                    )
-              )
-
-              AND (
+                    OR (fr.odometer = r.odometer_inicio
+                        AND fr.id > r.id_inicio)
+                )
+            AND (
                     fr.odometer < r.odometer_fim
-                    OR (
-                        fr.odometer = r.odometer_fim
-                        AND fr.id <= r.id_fim
-                    )
-              )
-
+                    OR (fr.odometer = r.odometer_fim
+                        AND fr.id <= r.id_fim)
+                )
             GROUP BY
                 r.vehicle_id,
-                r.fuel_type_inicio,
+                r.fuel_type,
                 r.id_inicio,
                 r.id_fim,
                 r.odometer_inicio,
                 r.odometer_fim
-
-            ORDER BY
-                r.vehicle_id,
-                r.id_inicio
+            ORDER BY r.vehicle_id, r.id_inicio;
             """,
             (vehicle_id,)
         )
@@ -292,7 +296,7 @@ def calculate_historical_consumption(intervals) -> float | None:
     if total_liters == 0:
         return None
 
-    total_distance = sum(interval[5] for interval in intervals)
+    total_distance = sum(interval[6] for interval in intervals)
     return total_distance / total_liters
 
 
