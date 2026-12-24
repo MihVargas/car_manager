@@ -53,6 +53,7 @@ def reset_tables():
         connection.execute("DROP TABLE IF EXISTS fuel_refills")
         connection.execute("DROP TABLE IF EXISTS vehicles")
         _create_vehicles_table(connection)
+        _create_fuel_refills_table(connection)
         connection.commit()
     except Exception:
         connection.rollback()

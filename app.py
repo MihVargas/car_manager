@@ -306,5 +306,5 @@ if page == "Veículos":
     show_vehicle_list()
 elif page == "Cadastro":
     show_vehicle_form()
-else:
+elif page == "Consumo":
     show_consumption_page(st.session_state.get("selected_vehicle_for_consumption"))
