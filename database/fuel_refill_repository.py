@@ -222,7 +222,6 @@ def calculate_consumption(vehicle_id):
                 WHERE full_tank = 1
                 AND vehicle_id = ?
             ),
-
             periodos_validos AS (
                 SELECT r.*
                 FROM range_abastecimento r
@@ -298,6 +297,85 @@ def calculate_historical_consumption(intervals) -> float | None:
 
     total_distance = sum(interval[6] for interval in intervals)
     return total_distance / total_liters
+
+
+def calculate_historical_consumption_by_fuel(intervals):
+    grouped = {}
+
+    for interval in intervals:
+        fuel_type = interval[1]
+        liters = interval[4] or 0
+        total_cost = interval[5] or 0
+        distance = interval[6] or 0
+
+        if liters <= 0 or distance <= 0:
+            continue
+
+        bucket = grouped.setdefault(
+            fuel_type,
+            {"total_liters": 0, "total_distance": 0, "total_cost": 0},
+        )
+        bucket["total_liters"] += liters
+        bucket["total_distance"] += distance
+        bucket["total_cost"] += total_cost
+
+    for bucket in grouped.values():
+        bucket["consumption_km_l"] = (
+            bucket["total_distance"] / bucket["total_liters"]
+        )
+        bucket["cost_per_km"] = (
+            bucket["total_cost"] / bucket["total_distance"]
+        )
+
+    return grouped
+
+
+def compare_fuel_prices(historical_by_fuel, current_prices):
+    comparisons = {}
+
+    for fuel_type, history in historical_by_fuel.items():
+        current_price = current_prices.get(fuel_type)
+        consumption = history["consumption_km_l"]
+        if current_price is None or current_price <= 0 or consumption <= 0:
+            continue
+
+        comparisons[fuel_type] = {
+            "current_price": current_price,
+            "historical_consumption_km_l": consumption,
+            "projected_cost_per_km": current_price / consumption,
+        }
+
+    if len(comparisons) < 2:
+        return None
+
+    recommended_fuel = min(
+        comparisons,
+        key=lambda fuel: comparisons[fuel]["projected_cost_per_km"],
+    )
+    recommended = comparisons[recommended_fuel]
+    break_even = {}
+
+    for fuel_type, comparison in comparisons.items():
+        if fuel_type == recommended_fuel:
+            continue
+
+        minimum_price = (
+            recommended["current_price"]
+            * comparison["historical_consumption_km_l"]
+            / recommended["historical_consumption_km_l"]
+        )
+        break_even[fuel_type] = {
+            "minimum_price": minimum_price,
+            "minimum_difference": (
+                minimum_price - recommended["current_price"]
+            ),
+        }
+
+    return {
+        "recommended_fuel": recommended_fuel,
+        "comparisons": comparisons,
+        "break_even": break_even,
+    }
 
 
 if __name__ == "__main__":

@@ -15,8 +15,12 @@ operações de dados e SQLite como armazenamento local.
 3. Cada veículo possui ações de editar, excluir e abrir a página de consumo.
 4. A página de consumo recebe o `vehicle_id`, consulta os abastecimentos e
    exibe os intervalos em uma tabela.
-5. O cartão de histórico calcula `distância total / litros totais` sobre os
-   intervalos encontrados.
+5. O histórico é agrupado por combustível e calcula `distância total / litros
+   totais` para cada um.
+6. A calculadora usa o preço atual informado e estima o custo por km para
+   recomendar o combustível mais econômico.
+7. A página de consumo também possui uma aba para cadastrar abastecimentos e
+   uma lista com edição e exclusão por ícones.
 
 ## Diagrama do projeto
 
@@ -62,6 +66,16 @@ Depois, abra o endereço informado pelo Streamlit no navegador.
 Na página **Veículos**, use o botão **Consumo** da linha desejada. A tela não
 possui um seletor separado: o veículo é identificado pelo botão acionado.
 
+As abas da página são:
+
+- **Histórico**: análise de consumo, comparação por combustível e lista de
+  abastecimentos;
+- **Cadastrar abastecimento**: formulário com data, combustível, litros, preço
+  por litro, valor total, hodômetro e indicação de tanque cheio.
+
+Na lista de abastecimentos, use `✏️` para editar e `🗑️` para excluir um
+registro.
+
 ### Consumo por intervalo
 
 Cada linha da tabela representa o intervalo entre abastecimentos com tanque
@@ -73,15 +87,30 @@ cheio e exibe:
 - distância percorrida;
 - consumo do intervalo em km/L.
 
-### Consumo histórico
+### Histórico por combustível
 
-O cartão histórico agrega os intervalos exibidos usando:
+O histórico é separado por combustível e usa:
 
 ```text
-consumo histórico = distância total / litros totais
+consumo histórico do combustível = distância total / litros totais
 ```
 
-Sem intervalos válidos, a aplicação informa que ainda não há dados suficientes.
+Veículos com apenas um combustível válido não entram na análise comparativa.
+
+### Comparação e ponto de equilíbrio
+
+Informe o preço atual por litro para cada combustível histórico. O sistema
+calcula:
+
+```text
+custo projetado por km = preço atual por litro / km/L histórico
+```
+
+A recomendação escolhe o menor custo projetado por km. O ponto de equilíbrio
+informa quanto o combustível alternativo precisa custar para o recomendado
+continuar valendo a pena, incluindo a diferença mínima por litro. Por exemplo,
+se o alternativo pode custar até R$ 0,40/L menos e ainda empatar, essa margem é
+mostrada na tela.
 
 ## Testes
 
