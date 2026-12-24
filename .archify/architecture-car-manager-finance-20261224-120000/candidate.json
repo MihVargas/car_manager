@@ -1,0 +1,44 @@
+{
+  "schema_version": 1,
+  "diagram_type": "architecture",
+  "meta": {
+    "title": "Car Manager — arquitetura financeira",
+    "subtitle": "Fluxo Streamlit, consolidação financeira e persistência SQLite",
+    "locale": "en",
+    "output": "car-manager-finance.html",
+    "quality_profile": "showcase",
+    "legend": { "entries": { "external": { "label": "Pessoa usuária" }, "frontend": { "label": "Interface Streamlit" }, "backend": { "label": "Código de aplicação" }, "database": { "label": "Persistência SQLite" } } }
+  },
+  "layout": { "mode": "auto" },
+  "components": [
+    { "id": "user", "type": "external", "label": "Pessoa usuária", "sublabel": "Navegador", "icon": "person" },
+    { "id": "app", "type": "frontend", "label": "app.py", "sublabel": "Inicialização, menu lateral e roteamento", "tag": "Streamlit" },
+    { "id": "finance_page", "type": "frontend", "label": "pages/finance.py", "sublabel": "Visão geral, histórico, análises e filtros", "tag": "Financeiro" },
+    { "id": "finance_components", "type": "frontend", "label": "components/finance", "sublabel": "Cards, formulário, histórico e gráficos", "tag": "UI components" },
+    { "id": "finance_service", "type": "backend", "label": "finance_service.py", "sublabel": "Consolidação, filtros, totais e custo por km", "tag": "Finance service" },
+    { "id": "expense_repo", "type": "backend", "label": "expense_repository.py", "sublabel": "CRUD de despesas adicionais", "tag": "Repository" },
+    { "id": "source_modules", "type": "backend", "label": "Fontes existentes", "sublabel": "fuel_refills e maintenance_records", "tag": "Source of truth" },
+    { "id": "schema", "type": "backend", "label": "create_table.py", "sublabel": "Criação e reset do schema", "tag": "Schema" },
+    { "id": "sqlite", "type": "database", "label": "car_manager.db", "sublabel": "vehicles, fuel_refills, maintenance_records e expenses", "tag": "SQLite" }
+  ],
+  "connections": [
+    { "id": "user-app", "from": "user", "to": "app", "label": "navega e aciona" },
+    { "id": "app-finance", "from": "app", "to": "finance_page", "label": "seleciona Financeiro", "variant": "emphasis" },
+    { "id": "page-components", "from": "finance_page", "to": "finance_components", "label": "renderiza indicadores e gráficos" },
+    { "id": "page-service", "from": "finance_page", "to": "finance_service", "label": "filtros e consultas financeiras", "variant": "emphasis" },
+    { "id": "page-expense", "from": "finance_page", "to": "expense_repo", "label": "CRUD de despesas adicionais" },
+    { "id": "service-sources", "from": "finance_service", "to": "source_modules", "label": "lê abastecimentos e manutenções" },
+    { "id": "service-db", "from": "finance_service", "to": "sqlite", "label": "consolida por data, valor e odômetro" },
+    { "id": "expense-db", "from": "expense_repo", "to": "sqlite", "label": "SELECT / INSERT / UPDATE / DELETE" },
+    { "id": "sources-db", "from": "source_modules", "to": "sqlite", "label": "consulta tabelas de origem" },
+    { "id": "schema-db", "from": "schema", "to": "sqlite", "label": "CREATE / DROP TABLE", "variant": "dashed" },
+    { "id": "app-schema", "from": "app", "to": "schema", "label": "create_tables / reset_tables", "variant": "dashed" }
+  ],
+  "boundaries": [
+    { "kind": "region", "label": "Aplicação Streamlit", "wraps": ["app", "finance_page", "finance_components", "finance_service", "expense_repo", "source_modules", "schema"] }
+  ],
+  "cards": [
+    { "dot": "cyan", "title": "Fluxo financeiro", "items": ["A pessoa seleciona um veículo e um período no menu Financeiro.", "A página consulta o serviço, que consolida as três fontes sem copiar registros.", "O dashboard separa custo total de propriedade e custo operacional por km."] },
+    { "dot": "emerald", "title": "Regra de persistência", "items": ["Somente despesas adicionais são gravadas em expenses.", "Abastecimentos e manutenções permanecem editáveis nos módulos de origem.", "O custo por km fica indisponível quando não há distância válida."] }
+  ]
+}

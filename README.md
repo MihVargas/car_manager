@@ -1,7 +1,7 @@
 # Car Manager
 
-Aplicação local para cadastro de veículos, registro de abastecimentos e
-acompanhamento de consumo médio em km/L.
+Aplicação local para cadastro de veículos, registro de abastecimentos,
+manutenções e acompanhamento financeiro por veículo.
 
 ## Visão geral
 
@@ -21,20 +21,22 @@ operações de dados e SQLite como armazenamento local.
    recomendar o combustível mais econômico.
 7. A página de consumo também possui uma aba para cadastrar abastecimentos e
    uma lista com edição e exclusão por ícones.
+8. A página **Financeiro** consolida abastecimentos, manutenções e despesas
+   adicionais sem duplicar os registros dos módulos de origem.
 
 ## Diagrama do projeto
 
-O desenho abaixo foi gerado pelo Archify a partir do código-fonte e mostra a
-interface, os repositórios, a criação do schema e o banco SQLite:
+O desenho abaixo foi gerado pelo Archify e mostra o fluxo do módulo Financeiro,
+os componentes Streamlit, o serviço de consolidação e as fontes de dados:
 
-[Abrir o diagrama interativo do projeto](.archify/architecture-car-manager-20261224-120000/car-manager-flow.html)
+[Abrir o diagrama interativo do módulo Financeiro](.archify/architecture-car-manager-finance-20261224-120000/car-manager-finance.html)
 
 O arquivo-fonte do diagrama está em
-`.archify/architecture-car-manager-20261224-120000/candidate.json`.
+`.archify/architecture-car-manager-finance-20261224-120000/candidate.json`.
 
-> A exportação estática para SVG depende de Chrome/Chromium. Neste ambiente o
-> navegador não está instalado, então o README aponta para a versão HTML
-> interativa gerada e verificada estruturalmente pelo Archify.
+> A validação estrutural e a entrega HTML foram concluídas. A exportação estática
+> para SVG e a inspeção automática pelo Chrome dependem do DevTools do navegador;
+> neste ambiente o pipe do Chrome encerrou antes da inspeção.
 
 ## Estrutura
 
@@ -45,7 +47,13 @@ O arquivo-fonte do diagrama está em
 │   ├── connection.py              # Conexão com o SQLite
 │   ├── create_table.py            # Criação e reset das tabelas
 │   ├── vehicle_repository.py      # CRUD de veículos
-│   └── fuel_refill_repository.py  # CRUD e cálculo de consumo
+│   ├── fuel_refill_repository.py  # CRUD e cálculo de consumo
+│   └── expense_repository.py      # CRUD de despesas adicionais
+├── services/
+│   └── finance/finance_service.py # Consolidação e indicadores financeiros
+├── pages/
+│   └── finance.py                 # Página Financeiro
+├── components/finance/            # Dashboard, formulário, histórico e gráficos
 ├── data/car_manager.db            # Banco SQLite local
 └── pyproject.toml                 # Dependências do projeto
 ```
@@ -111,6 +119,29 @@ informa quanto o combustível alternativo precisa custar para o recomendado
 continuar valendo a pena, incluindo a diferença mínima por litro. Por exemplo,
 se o alternativo pode custar até R$ 0,40/L menos e ainda empatar, essa margem é
 mostrada na tela.
+
+## Módulo Financeiro
+
+Na opção **Financeiro** do menu lateral, selecione o veículo e, opcionalmente,
+um período. A página possui três abas:
+
+- **Visão geral**: total gasto, combustível, manutenção, despesas adicionais,
+  média mensal e custos por quilômetro.
+- **Histórico**: movimentações consolidadas com filtros por origem e categoria.
+  Abastecimentos e manutenções são somente consulta; despesas adicionais podem
+  ser cadastradas, editadas e excluídas com confirmação.
+- **Análises**: distribuição dos gastos, evolução mensal, gastos por categoria
+  e comparação entre dois períodos.
+
+O custo total por km considera combustível, manutenção e despesas adicionais.
+O custo operacional por km considera somente combustível e manutenção. Quando
+não existe distância válida no período, o indicador aparece como **Não
+disponível**.
+
+As despesas adicionais ficam na tabela `expenses`, vinculadas ao veículo e com
+valor maior que zero. O serviço financeiro consulta diretamente as tabelas
+`fuel_refills` e `maintenance_records`, preservando cada módulo como fonte de
+origem e evitando duplicidade nos totais.
 
 ## Testes
 

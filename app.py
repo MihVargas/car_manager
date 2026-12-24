@@ -2,6 +2,8 @@ from datetime import date
 
 import streamlit as st
 
+from pages.maintenance import show_maintenance_page
+from pages.finance import show_finance_page
 from database.create_table import create_tables, reset_tables
 from database.vehicle_repository import (
     consulta_vehicle,
@@ -45,6 +47,8 @@ if "refill_to_edit" not in st.session_state:
     st.session_state.refill_to_edit = None
 if "pending_confirmation" not in st.session_state:
     st.session_state.pending_confirmation = None
+if "selected_vehicle_for_maintenance" not in st.session_state:
+    st.session_state.selected_vehicle_for_maintenance = None
 
 
 def reset_database():
@@ -54,6 +58,7 @@ def reset_database():
     st.session_state.selected_vehicle_for_consumption = None
     st.session_state.refill_to_edit = None
     st.session_state.pending_confirmation = None
+    st.session_state.selected_vehicle_for_maintenance = None
     st.session_state.page_selector = "Veículos"
     st.session_state.form_success = "Banco de dados resetado. A tabela foi recriada."
     for key in (
@@ -651,12 +656,14 @@ with st.sidebar:
     st.divider()
     page = st.radio(
         "MENU",
-        ["Veículos", "Cadastro", "Consumo"],
+        ["Veículos", "Cadastro", "Consumo", "Manutenção", "Financeiro"],
         key="page_selector",
         format_func=lambda item: {
             "Veículos": "🚘  Veículos",
             "Cadastro": "＋  Cadastrar veículo",
             "Consumo": "⛽  Consumo",
+            "Manutenção": "🔧  Manutenção",
+            "Financeiro": "💰  Financeiro",
         }[item],
         label_visibility="visible",
     )
@@ -697,3 +704,9 @@ elif page == "Cadastro":
     show_vehicle_form()
 elif page == "Consumo":
     show_consumption_page(st.session_state.get("selected_vehicle_for_consumption"))
+elif page == "Manutenção":
+    show_maintenance_page(
+        list_vehicles(), st.session_state.get("selected_vehicle_for_maintenance")
+    )
+elif page == "Financeiro":
+    show_finance_page(list_vehicles())
