@@ -103,6 +103,9 @@ def delete_vehicle(vehicle_id):
         if consulta_vehicle(connection, vehicle_id) is None:
             raise ValueError(f"Veículo com ID {vehicle_id} não encontrado")
 
+        connection.execute(
+            "DELETE FROM fuel_refills WHERE vehicle_id = ?", (vehicle_id,)
+        )
         result = connection.execute(
             "DELETE FROM vehicles WHERE id = ?", (vehicle_id,)
         )

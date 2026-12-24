@@ -20,6 +20,12 @@ from database.fuel_refill_repository import (
     update_refill,
 )
 from database.connection import get_connection
+from database.number_format import (
+    format_decimal,
+    format_integer,
+    parse_decimal,
+    parse_integer,
+)
 
 
 st.set_page_config(
@@ -37,6 +43,8 @@ if "selected_vehicle_for_consumption" not in st.session_state:
     st.session_state.selected_vehicle_for_consumption = None
 if "refill_to_edit" not in st.session_state:
     st.session_state.refill_to_edit = None
+if "pending_confirmation" not in st.session_state:
+    st.session_state.pending_confirmation = None
 
 
 def reset_database():
@@ -45,6 +53,7 @@ def reset_database():
     st.session_state.vehicle_to_edit = None
     st.session_state.selected_vehicle_for_consumption = None
     st.session_state.refill_to_edit = None
+    st.session_state.pending_confirmation = None
     st.session_state.page_selector = "Veículos"
     st.session_state.form_success = "Banco de dados resetado. A tabela foi recriada."
     for key in (
@@ -58,6 +67,65 @@ def cancel_database_reset():
     st.session_state.confirm_database_reset = False
 
 
+def request_confirmation(action, target_id):
+    st.session_state.pending_confirmation = {
+        "action": action,
+        "target_id": target_id,
+    }
+
+
+def cancel_confirmation():
+    st.session_state.pending_confirmation = None
+
+
+def confirm_pending_action():
+    pending = st.session_state.pending_confirmation
+    if pending is None:
+        return
+
+    action = pending["action"]
+    target_id = pending["target_id"]
+
+    if action == "edit_vehicle":
+        open_vehicle_for_edit(target_id)
+        st.session_state.form_success = "Modo de edição do veículo aberto."
+    elif action == "delete_vehicle":
+        delete_vehicle(target_id)
+        st.session_state.form_success = "Veículo excluído com sucesso."
+    elif action == "edit_refill":
+        open_refill_for_edit(target_id)
+        st.session_state.form_success = "Modo de edição do abastecimento aberto."
+    elif action == "delete_refill":
+        delete_refill(target_id)
+        if st.session_state.refill_to_edit == target_id:
+            st.session_state.refill_to_edit = None
+        st.session_state.form_success = "Abastecimento excluído com sucesso."
+
+    st.session_state.pending_confirmation = None
+
+
+def show_confirmation(action, target_id, message, key):
+    pending = st.session_state.pending_confirmation
+    if not pending or pending["action"] != action or pending["target_id"] != target_id:
+        return
+
+    st.warning(message)
+    confirm_column, cancel_column = st.columns(2)
+    confirm_column.button(
+        "Confirmar",
+        key=f"confirm_{key}",
+        type="primary",
+        on_click=confirm_pending_action,
+        width="stretch",
+    )
+    cancel_column.button(
+        "Cancelar",
+        key=f"cancel_{key}",
+        on_click=cancel_confirmation,
+        width="stretch",
+    )
+
+
 def open_vehicle_consumption(vehicle_id):
     st.session_state.selected_vehicle_for_consumption = vehicle_id
     st.session_state.page_selector = "Consumo"
@@ -66,6 +134,7 @@ def open_vehicle_consumption(vehicle_id):
 def return_to_vehicle_list():
     st.session_state.selected_vehicle_for_consumption = None
     st.session_state.refill_to_edit = None
+    st.session_state.pending_confirmation = None
     st.session_state.page_selector = "Veículos"
 
 
@@ -75,6 +144,7 @@ def open_vehicle_for_edit(vehicle_id):
     st.session_state.vehicle_to_edit = vehicle_id
     st.session_state.selected_vehicle_for_consumption = None
     st.session_state.refill_to_edit = None
+    st.session_state.pending_confirmation = None
     st.session_state.page_selector = "Cadastro"
 
 
@@ -82,6 +152,7 @@ def cancel_edit():
     st.session_state.vehicle_to_edit = None
     st.session_state.selected_vehicle_for_consumption = None
     st.session_state.refill_to_edit = None
+    st.session_state.pending_confirmation = None
     st.session_state.page_selector = "Veículos"
     for field in ("brand", "model", "year", "engine", "fuel_type", "odometer"):
         st.session_state.pop(f"vehicle_{field}_edit", None)
@@ -105,6 +176,16 @@ def save_vehicle_form(vehicle_id):
     values["model"] = values["model"].strip()
     values["engine"] = values["engine"].strip()
     values["fuel_type"] = values["fuel_type"].strip()
+    try:
+        values["year"] = parse_integer(values["year"])
+        values["initial_odometer"] = parse_integer(values["initial_odometer"])
+    except ValueError:
+        st.session_state.form_error = "Ano e hodômetro devem ser números inteiros válidos."
+        return
+    if not 1886 <= values["year"] <= 2100 or values["initial_odometer"] < 0:
+        st.session_state.form_error = "Informe um ano entre 1886 e 2100 e um hodômetro válido."
+        return
+
     if vehicle_id is None:
         create_vehicle(
             values["brand"], values["model"], values["year"],
@@ -162,16 +243,29 @@ def show_vehicle_list():
                 "✏️",
                 key=f"edit_{vehicle_id}",
                 help="Editar veículo",
-                on_click=open_vehicle_for_edit,
-                args=(vehicle_id,),
+                on_click=request_confirmation,
+                args=("edit_vehicle", vehicle_id),
                 width="stretch",
             )
-            if row[9].button(
+            row[9].button(
                 "🗑️", key=f"delete_{vehicle_id}", help="Excluir veículo",
+                on_click=request_confirmation,
+                args=("delete_vehicle", vehicle_id),
                 width="stretch",
-            ):
-                delete_vehicle(vehicle_id)
-                st.rerun()
+            )
+            show_confirmation(
+                "edit_vehicle",
+                vehicle_id,
+                "Deseja abrir este veículo para edição?",
+                f"vehicle_edit_{vehicle_id}",
+            )
+            show_confirmation(
+                "delete_vehicle",
+                vehicle_id,
+                "Deseja realmente excluir este veículo e todos os seus abastecimentos? "
+                "Esta ação não pode ser desfeita.",
+                f"vehicle_delete_{vehicle_id}",
+            )
 
 
 def show_vehicle_form():
@@ -198,9 +292,8 @@ def show_vehicle_form():
         model = st.text_input(
             "Modelo", value=vehicle[2] if vehicle else "", key="vehicle_model_edit"
         )
-        year = st.number_input(
-            "Ano", min_value=1886, max_value=2100,
-            value=int(vehicle[3]) if vehicle else 2024, step=1,
+        year = st.text_input(
+            "Ano", value=format_integer(vehicle[3] if vehicle else 2024),
             key="vehicle_year_edit",
         )
         engine = st.text_input(
@@ -211,9 +304,9 @@ def show_vehicle_form():
             "Combustível", value=vehicle[5] if vehicle else "Flex",
             key="vehicle_fuel_type_edit",
         )
-        initial_odometer = st.number_input(
-            "Hodômetro inicial", min_value=0,
-            value=int(vehicle[6]) if vehicle else 0, step=1,
+        initial_odometer = st.text_input(
+            "Hodômetro inicial",
+            value=format_integer(vehicle[6] if vehicle else 0),
             key="vehicle_odometer_edit",
         )
         st.form_submit_button(
@@ -259,10 +352,17 @@ def show_refill_form(vehicle, refill=None, form_key="refill_create_form"):
     default_date = (
         date.fromisoformat(refill[2]) if refill else date.today()
     )
-    default_fuel_type = refill[3] if refill else vehicle[5]
+    fuel_options = ["Gasolina", "Etanol"]
+    saved_fuel_type = refill[3] if refill else vehicle[5]
+    default_fuel_type = next(
+        (
+            option for option in fuel_options
+            if option.lower() == str(saved_fuel_type).lower()
+        ),
+        fuel_options[0],
+    )
     default_liters = float(refill[4]) if refill else 1.0
     default_price = float(refill[5]) if refill else 0.01
-    default_total = float(refill[6]) if refill else 0.01
     default_odometer = int(refill[7]) if refill else int(vehicle[6])
     default_full_tank = bool(refill[8]) if refill else True
 
@@ -272,28 +372,30 @@ def show_refill_form(vehicle, refill=None, form_key="refill_create_form"):
         refill_date = first_row[0].date_input(
             "Data", value=default_date, key=f"{form_key}_date"
         )
-        fuel_type = first_row[1].text_input(
-            "Combustível", value=default_fuel_type, key=f"{form_key}_fuel"
+        fuel_type = first_row[1].selectbox(
+            "Combustível",
+            options=fuel_options,
+            index=fuel_options.index(default_fuel_type),
+            key=f"{form_key}_fuel",
         )
 
         second_row = st.columns(3)
-        liters = second_row[0].number_input(
-            "Litros", min_value=0.01, value=default_liters,
-            step=0.01, format="%.2f", key=f"{form_key}_liters"
+        liters_text = second_row[0].text_input(
+            "Litros", value=format_decimal(default_liters),
+            key=f"{form_key}_liters"
         )
-        price_per_liter = second_row[1].number_input(
-            "Preço por litro (R$)", min_value=0.01, value=default_price,
-            step=0.01, format="%.2f", key=f"{form_key}_price"
+        price_text = second_row[1].text_input(
+            "Preço por litro (R$)", value=format_decimal(default_price),
+            key=f"{form_key}_price"
         )
-        total_amount = second_row[2].number_input(
-            "Valor total (R$)", min_value=0.01, value=default_total,
-            step=0.01, format="%.2f", key=f"{form_key}_total"
+        second_row[2].markdown(
+            "**Valor total (calculado)**\n\nSerá calculado ao salvar"
         )
 
         third_row = st.columns(2)
-        odometer = third_row[0].number_input(
-            "Hodômetro", min_value=0, value=default_odometer,
-            step=1, key=f"{form_key}_odometer"
+        odometer_text = third_row[0].text_input(
+            "Hodômetro", value=format_integer(default_odometer),
+            key=f"{form_key}_odometer"
         )
         full_tank = third_row[1].checkbox(
             "Tanque cheio", value=default_full_tank, key=f"{form_key}_full_tank"
@@ -305,6 +407,21 @@ def show_refill_form(vehicle, refill=None, form_key="refill_create_form"):
         )
 
     if submitted:
+        try:
+            liters = parse_decimal(liters_text)
+            price_per_liter = parse_decimal(price_text)
+            odometer = parse_integer(odometer_text)
+        except ValueError:
+            st.error(
+                "Litros, preço por litro e hodômetro devem conter números válidos."
+            )
+            return
+
+        if liters <= 0 or price_per_liter <= 0 or odometer < 0:
+            st.error("Litros e preço devem ser maiores que zero; hodômetro não pode ser negativo.")
+            return
+
+        total_amount = liters * price_per_liter
         values = {
             "date": refill_date,
             "fuel_type": fuel_type,
@@ -360,16 +477,28 @@ def show_refill_list(vehicle_id):
 
             row[7].button(
                 "✏️", key=f"edit_refill_{refill_id}", help="Editar abastecimento",
-                on_click=open_refill_for_edit, args=(refill_id,), width="stretch",
-            )
-            if row[8].button(
-                "🗑️", key=f"delete_refill_{refill_id}", help="Excluir abastecimento",
+                on_click=request_confirmation,
+                args=("edit_refill", refill_id),
                 width="stretch",
-            ):
-                delete_refill(refill_id)
-                if st.session_state.refill_to_edit == refill_id:
-                    st.session_state.refill_to_edit = None
-                st.rerun()
+            )
+            row[8].button(
+                "🗑️", key=f"delete_refill_{refill_id}", help="Excluir abastecimento",
+                on_click=request_confirmation,
+                args=("delete_refill", refill_id),
+                width="stretch",
+            )
+            show_confirmation(
+                "edit_refill",
+                refill_id,
+                "Deseja abrir este abastecimento para edição?",
+                f"refill_edit_{refill_id}",
+            )
+            show_confirmation(
+                "delete_refill",
+                refill_id,
+                "Deseja realmente excluir este abastecimento? Esta ação não pode ser desfeita.",
+                f"refill_delete_{refill_id}",
+            )
 
 
 def show_consumption_page(vehicle_id):
@@ -429,14 +558,17 @@ def show_consumption_page(vehicle_id):
             price_columns = st.columns(len(historical_by_fuel))
             for column, fuel_type in zip(price_columns, historical_by_fuel):
                 with column:
-                    current_prices[fuel_type] = st.number_input(
+                    price_text = st.text_input(
                         f"Preço atual — {fuel_type} (R$/L)",
-                        min_value=0.0,
-                        value=0.0,
-                        step=0.01,
-                        format="%.2f",
+                        value="",
                         key=f"current_price_{vehicle_id}_{fuel_type}",
                     )
+                    try:
+                        current_prices[fuel_type] = (
+                            parse_decimal(price_text) if price_text else None
+                        )
+                    except ValueError:
+                        current_prices[fuel_type] = None
 
             comparison = compare_fuel_prices(historical_by_fuel, current_prices)
             if comparison is None:
